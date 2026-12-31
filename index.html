@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>تقویم هوشمند</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f3f6f8;--card:#fff;--ink:#14283a;--mute:#64788a;--line:#d5dee5;--a:#0f7c8c;--h:#c2334d;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1a24;--card:#172734;--ink:#e6eef4;--mute:#93a8b8;--line:#2b4050;--a:#3fb4c4;--h:#ff7088}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 Vazirmatn,Tahoma,sans-serif}
+main,nav{max-width:720px;margin:auto;padding:10px}nav{display:flex;gap:4px;position:sticky;top:0;background:var(--bg)}
+button,input,select,textarea,.b{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;text-decoration:none}
+button{cursor:pointer}nav button{flex:1;padding:6px 2px}.on,.p{background:var(--a);color:#fff;border-color:var(--a)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}.row>input,textarea{flex:1;min-width:120px}textarea{width:100%}
+.g{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.d{min-height:62px;padding:3px;text-align:center;line-height:1.3;border-radius:6px}
+.d small{display:block;color:var(--mute);font-size:11px;direction:ltr}.d i{display:block;font-style:normal;font-size:9px;overflow:hidden;max-height:24px}
+.hol b,.hol i{color:var(--h)}.today{outline:2px solid var(--a)}
+.it{background:var(--card);border-bottom:1px solid var(--line);padding:8px;display:flex;justify-content:space-between;gap:8px}
+.mute{color:var(--mute);font-size:13px}h3{margin:14px 0 4px}
+table{width:100%;border-collapse:collapse;margin-bottom:8px}td,th{border:1px solid var(--line);padding:4px;text-align:right}
+@media print{:root{--bg:#fff;--ink:#000;--line:#999;color-scheme:light}nav,.np{display:none!important}}
+.d{background:hsl(var(--u) 75% 90%);color:#14283a;border:0}.d small{color:#3c5366}
+.c0{--u:200}.c1{--u:175}.c2{--u:140}.c3{--u:48}.c4{--u:28}.c5{--u:265}.c6{--u:350}
+.d.hol{background:#d9415f;color:#fff}.hol small,.hol b,.hol i{color:#fff}.d.today{outline:3px solid #ff9f1c}
+.cal-h{background:linear-gradient(90deg,#0f7c8c,#6a4fc4,#d9415f);color:#fff;border-radius:10px;padding:6px}
+footer{text-align:center;padding:14px;color:var(--mute)}
+</style></head><body><nav id="nav"></nav><main id="m"></main><footer>تهیه‌کننده: دکتر امیر صابرتنها</footer><script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+const $=s=>document.querySelector(s),v=s=>$(s).value.trim();
+let S={marks:{},money:[],shop:[],notes:[],contacts:[],key:'',model:'gemini-flash-latest',city:''};
+try{Object.assign(S,JSON.parse(localStorage.getItem('smartcal'))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem('smartcal',JSON.stringify(S))}catch(e){alert('ذخیره نشد؛ حافظه مرورگر در دسترس نیست')}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fa=n=>Number(n).toLocaleString('fa-IR');
+const months='فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر دی بهمن اسفند'.split(' ');
+const fmtP=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric'});
+const fmtH=new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura-nu-latn',{month:'numeric',day:'numeric'});
+const parts=(f,d)=>Object.fromEntries(f.formatToParts(d).map(p=>[p.type,parseInt(p.value)]));
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const key=d=>d.toLocaleDateString('en-CA');
+const solar={'1/1':'نوروز*','1/2':'نوروز*','1/3':'نوروز*','1/4':'نوروز*','1/12':'جمهوری اسلامی*','1/13':'روز طبیعت*','2/12':'روز معلم','3/14':'رحلت امام*','3/15':'۱۵ خرداد*','6/1':'روز پزشک','9/30':'شب یلدا','11/22':'۲۲ بهمن*','12/5':'روز مهندس','12/29':'ملی شدن نفت*'};
+const lunar={'1/9':'تاسوعا*','1/10':'عاشورا*','2/20':'اربعین*','2/28':'رحلت پیامبر*','7/13':'ولادت امام علی*','7/27':'مبعث*','8/15':'نیمه شعبان*','9/21':'شهادت امام علی*','10/1':'عید فطر*','12/10':'عید قربان*','12/18':'عید غدیر*'};
+let tab=0,cur=new Date();cur.setHours(12,0,0,0);let sel=key(cur);
+const tabs=['تقویم','مالی','پیام','یادداشت','تنظیمات'];
+
+function toG(y,m,d){let g=add(new Date(y+621,2,21,12),(m<=6?(m-1)*31:(m-1)*30+6)+d-1);
+for(let i of [0,-1,1,-2,2]){const x=add(g,i),p=parts(fmtP,x);if(p.year==y&&p.month==m&&p.day==d)return x}}
+const opts=(a,b,s,l)=>Array.from({length:b-a+1},(_,i)=>`<option value="${a+i}" ${a+i==s?'selected':''}>${l?l[i]:fa(a+i).replace('٬','')}</option>`).join('');
+function picker(){const n=new Date(),p=parts(fmtP,n);return `<div class="row"><select id="pd">${opts(1,31,p.day)}</select><select id="pm">${opts(1,12,p.month,months)}</select><select id="py">${opts(p.year,p.year+5,p.year)}</select> ساعت <select id="ph">${opts(0,23,n.getHours())}</select>:<select id="pn">${opts(0,59,n.getMinutes())}</select></div>`}
+function picked(){const d=toG(+v('#py'),+v('#pm'),+v('#pd'));if(!d)return alert('این تاریخ وجود ندارد');d.setHours(+v('#ph'),+v('#pn'),0,0);return d.getTime()}
+
+const views=[
+function cal(){const p=parts(fmtP,cur),first=add(cur,1-p.day);let h=`<div class="row cal-h"><button onclick="move(-1)">ماه قبل</button><b style="flex:1;text-align:center">${months[p.month-1]} ${fa(p.year).replace('٬','')}</b><button onclick="move(1)">ماه بعد</button></div><div class="g">`;
+h+='<span></span>'.repeat((first.getDay()+1)%7);
+for(let d=first;parts(fmtP,d).month==p.month;d=add(d,1)){const q=parts(fmtP,d),l=parts(fmtH,d),k=key(d),oc=[solar[q.month+'/'+q.day],lunar[l.month+'/'+l.day]].filter(Boolean),mk=S.marks[k];
+h+=`<button class="d c${(d.getDay()+1)%7} ${d.getDay()==5||oc.join().includes('*')?'hol':''} ${k==key(new Date())?'today':''}" style="${mk?`box-shadow:inset 0 0 0 4px ${mk.c}`:''}" onclick="sel='${k}';draw()"><small>${['sun','mon','tue','wed','thu','fri','sat'][d.getDay()]}</small><b>${fa(q.day)}</b><i>${esc(oc.join('، ').replace(/\*/g,'')||mk?.t||'')}</i></button>`}
+const mk=S.marks[sel]||{},sd=new Date(sel+'T12:00');
+return h+`</div><h3>اقدام روز ${sd.toLocaleDateString('fa-IR',{day:'numeric',month:'long'})}</h3><div class="row"><input id="mt" placeholder="شرح اقدام" value="${esc(mk.t)}"><input type="color" id="mc" value="${mk.c||'#e8a317'}"><button class="p" onclick="S.marks[sel]={t:v('#mt'),c:v('#mc')};save();draw()">علامت‌گذاری</button><button onclick="delete S.marks[sel];save();draw()">پاک کردن</button></div><p class="mute">مناسبت‌های قمری ممکن است یک روز با تقویم رسمی تفاوت داشته باشند.</p>`},
+
+function money(){let b=+S.bal||0,rows=[...S.money].sort((x,y)=>x.w-y.w).map(x=>{b+=x.t*x.a;return `<tr><td>${new Date(x.w).toLocaleDateString('fa-IR')}</td><td>${esc(x.d)}</td><td>${x.t>0?'+':'−'}${fa(x.a)}</td><td>${fa(b)}</td><td class="np"><button onclick="del('money',${S.money.indexOf(x)})">×</button></td></tr>`}).join('');
+return `<div class="np"><div class="row"><input id="bl" inputmode="numeric" placeholder="موجودی اولیه (تومان)" value="${S.bal||''}"><button onclick="S.bal=num(v('#bl'));save();draw()">ثبت موجودی</button></div>
+<div class="row"><select id="ty"><option value="-1">هزینه</option><option value="1">درآمد</option></select><input id="ds" placeholder="نام قلم / شرح"><input id="am" inputmode="numeric" placeholder="مبلغ"><button class="p" onclick="num(v('#am'))&&push('money',{t:+v('#ty'),a:num(v('#am')),d:v('#ds'),w:Date.now()})">ثبت</button></div>
+<h3>در انتظار خرید</h3>${S.shop.map((x,i)=>`<div class="row"><span style="flex:1">${esc(x.n)}</span><input id="q${i}" inputmode="numeric" placeholder="قیمت"><button onclick="bought(${i})">خریدم</button><button onclick="del('shop',${i})">حذف</button></div>`).join('')||'<p class="mute">از تب یادداشت اضافه کنید.</p>'}
+<h3>عکس رسید</h3><input type="file" accept="image/*" onchange="receipt(this.files[0])"><div class="row"><button onclick="copyOpen(RP,'https://gemini.google.com/app')">بدون کلید: کپی دستور و باز کردن Gemini</button></div><textarea id="rc" rows="4" placeholder="هر خط: نام کالا | قیمت به تومان"></textarea><button class="p" onclick="addReceipt()">ثبت اقلام در صورت‌حساب</button></div>
+<div id="st"><h3>صورت‌حساب</h3><p>موجودی اولیه: ${fa(+S.bal||0)} | <b>باقیمانده: ${fa(b)} تومان</b></p><table><tr><th>تاریخ</th><th>شرح</th><th>مبلغ</th><th>مانده</th></tr>${rows}</table></div><button class="p np" onclick="print()">دریافت PDF</button>`},
+
+function msg(){return `<h3>متن پیام</h3><div class="row"><input id="su" placeholder="موضوع پیام" value="${esc(D.su)}" oninput="D.su=value"><input id="br" placeholder="توضیح مختصر" value="${esc(D.br)}" oninput="D.br=value"></div><div class="row"><button onclick="copyOpen(mp(),'https://gemini.google.com/app')">ساخت در Gemini</button><button onclick="copyOpen(mp(),'https://aistudio.google.com/prompts/new_chat?prompt='+encodeURIComponent(mp()))">ساخت در AI Studio</button></div><textarea id="tx" rows="4" placeholder="خروجی را اینجا Paste کنید" oninput="D.tx=value">${esc(D.tx)}</textarea><h3>مخاطبان</h3><div class="row"><button onclick="pickC()">انتخاب از مخاطبین گوشی</button><input id="cn" placeholder="نام"><input id="cp" type="tel" placeholder="09..."><button onclick="addC(v('#cn'),v('#cp'));draw()">افزودن</button></div>`+S.contacts.map((c,i)=>row(`<label><input type="checkbox" class="ck" value="${i}"> ${esc(c.n)} <span class="mute">${esc(c.p)}</span></label>`,'contacts',i)).join('')+`<div class="row"><select id="ch"><option value="w">واتس‌اپ</option><option value="t">تلگرام</option><option value="s">پیامک</option></select><button class="p" onclick="send()">آماده‌سازی ارسال</button></div><div id="out" class="row"></div>`},
+
+function notes(){return `<textarea id="nt" rows="4" placeholder="هر خط یک یادداشت (مثلاً: خرید موز، قفل)"></textarea><label class="row"><input type="checkbox" id="rm"> یادآوری با صدا در:</label>${picker()}<div class="row"><button class="p" onclick="addNote()">ذخیره</button><button onclick="extract()">استخراج خریدها به مدیریت مالی</button></div>`+S.notes.map((x,i)=>row(`${esc(x.t)}<br><span class="mute">${x.at?'⏰ '+new Date(x.at).toLocaleString('fa-IR')+(x.done?' (انجام شد)':''):''}</span>`,'notes',i)).reverse().join('')},
+
+function set(){return `<div class="row"><input id="k" type="password" placeholder="کلید API از Google AI Studio" value="${esc(S.key)}"><input id="mo" dir="ltr" value="${esc(S.model)}"><input id="ci" placeholder="شهر / محله" value="${esc(S.city)}"></div><div class="row"><button onclick="loc()">موقعیت من</button><button class="p" onclick="S.key=v('#k');S.model=v('#mo');S.city=v('#ci');save();alert('ذخیره شد')">ذخیره</button><button onclick="backup()">دریافت پشتیبان</button></div><h3>همگام‌سازی با جی‌میل</h3><input id="cid" dir="ltr" placeholder="Google OAuth Client ID" value="${esc(S.cid)}" onchange="S.cid=value.trim();save()" style="width:100%"><div class="row"><button class="p" onclick="drive(1)">ذخیره در حساب گوگل</button><button onclick="drive(0)">بازیابی روی این دستگاه</button></div><label>بازیابی پشتیبان <input type="file" accept=".json" onchange="restore(this.files[0])"></label>`}];
+
+const row=(h,l,i)=>`<div class="it"><div>${h}</div><button onclick="del('${l}',${i})">حذف</button></div>`;
+function draw(){$('#nav').innerHTML=tabs.map((t,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw()">${t}</button>`).join('');$('#m').innerHTML=views[tab]()}
+function move(n){const f=add(cur,1-parts(fmtP,cur).day),x=add(f,n>0?32:-1);cur=add(x,1-parts(fmtP,x).day);draw()}
+function push(l,o){S[l].push(o);save();draw()}
+function del(l,i){if(confirm('حذف شود؟')){S[l].splice(i,1);save();draw()}}
+
+const D={su:'',br:'',tx:''};
+const mp=()=>`یک پیام کوتاه و مؤدبانه فارسی بنویس. موضوع: ${D.su}. توضیح: ${D.br}. فقط متن پیام را بده.`;
+const RP='اقلام این رسید را بنویس. هر قلم در یک خط به شکل: نام کالا | مبلغ کل آن قلم به تومان (اگر رسید ریالی است بر ۱۰ تقسیم کن). هیچ متن دیگری ننویس و عدد ناخوانا را حدس نزن.';
+function copyOpen(t,u){navigator.clipboard?.writeText(t).catch(()=>prompt('این متن را کپی کنید',t));open(u,'_blank')}
+const num=t=>+String(t).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[^\d]/g,'');
+function receipt(f){if(!f)return;if(!S.key||!navigator.onLine)return alert('خواندن خودکار به کلید (تنظیمات) و اینترنت نیاز دارد؛ یا از دکمه Gemini استفاده کنید');
+const r=new FileReader();r.onload=async()=>{const box=$('#rc');box.value='در حال خواندن…';try{const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${S.model}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':S.key},body:JSON.stringify({contents:[{parts:[{text:RP},{inline_data:{mime_type:f.type,data:r.result.split(',')[1]}}]}]})});const j=await res.json();if(!res.ok)throw Error(j.error?.message);box.value=j.candidates[0].content.parts.map(p=>p.text||'').join('')}catch(e){box.value='';alert('ناموفق: '+e.message)}};r.readAsDataURL(f)}
+function addReceipt(){const bad=[];let n=0;v('#rc').split('\n').filter(l=>l.trim()).forEach(l=>{const[d,p]=l.split('|'),a=num(p||'');if(a){S.money.push({t:-1,a,d:d.trim(),w:Date.now()});n++}else bad.push(l)});save();draw();$('#rc').value=bad.join('\n');alert(fa(n)+' قلم ثبت شد'+(bad.length?'؛ خط‌های باقی‌مانده را اصلاح کنید':''))}
+function bought(i){const a=num(v('#q'+i));if(!a)return alert('قیمت را وارد کنید');const[x]=S.shop.splice(i,1);push('money',{t:-1,a,d:x.n,w:Date.now()})}
+function extract(){if(v('#nt')){addNote();if($('#nt')&&v('#nt'))return}let n=0;S.notes.forEach(o=>{if(o.ex||!/خرید|بخر/.test(o.t))return;o.t.replace(/(^|\s)(خریداری|خرید|بخریم|بخرم|بخر|باید|کنم|شود)(?=\s|$|[،,:])/g,' ').split(/[،,:؛]|\sو\s/).map(x=>x.trim()).filter(Boolean).forEach(x=>{if(!S.shop.some(y=>y.n==x)){S.shop.push({n:x});n++}});o.ex=1});save();alert(n?fa(n)+' قلم به «در انتظار خرید» رفت':'قلم تازه‌ای پیدا نشد؛ خط را با «خرید» بنویسید')}
+function addC(n,p){if(n&&p){S.contacts.push({n,p});save()}}
+async function pickC(){if(!navigator.contacts?.select)return alert('این مرورگر دسترسی به مخاطبین ندارد؛ دستی اضافه کنید');try{(await navigator.contacts.select(['name','tel'],{multiple:true})).forEach(c=>addC(c.name?.[0],c.tel?.[0]));draw()}catch(e){}}
+const intl=p=>p.replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[^\d+]/g,'').replace(/^\+|^00/,'').replace(/^0/,'98');
+function send(){const L=[...document.querySelectorAll('.ck:checked')].map(c=>S.contacts[c.value]),t=v('#tx'),e=encodeURIComponent(t),ch=v('#ch');if(!L.length||!t)return alert('متن و مخاطب را انتخاب کنید');
+const link=(u,l)=>`<a class="b" href="${u}" target="_blank" onclick="${ch=='t'?"navigator.clipboard?.writeText(v('#tx'))":''}">${esc(l)}</a>`;
+$('#out').innerHTML=ch=='s'?link(`sms:${L.map(c=>'+'+intl(c.p)).join(',')}?body=${e}`,'ارسال پیامک به همه'):L.map(c=>link(ch=='w'?`https://wa.me/${intl(c.p)}?text=${e}`:`https://t.me/+${intl(c.p)}`,'ارسال به '+c.n)).join('')+(ch=='t'?'<p class="mute">متن کپی می‌شود؛ در گفتگو Paste کنید.</p>':'')}
+
+let ac;addEventListener('click',()=>{ac=ac||new AudioContext();ac.resume();if(window.Notification&&Notification.permission=='default')Notification.requestPermission()});
+function addNote(){const L=v('#nt').split('\n').map(t=>t.trim()).filter(Boolean);if(!L.length)return;let at=0;if($('#rm').checked){at=picked();if(!at)return;if(at<Date.now())return alert('زمان گذشته است')}L.forEach(t=>S.notes.push({t,at}));save();draw()}
+function beep(){if(!ac)return;for(let i=0;i<6;i++){const o=ac.createOscillator();o.frequency.value=880;o.connect(ac.destination);o.start(ac.currentTime+i*.4);o.stop(ac.currentTime+i*.4+.2)}}
+setInterval(()=>{if(!ac)return;S.notes.filter(x=>x.at&&!x.done&&x.at<=Date.now()).forEach(x=>{x.done=1;save();beep();try{new Notification('یادآوری',{body:x.t})}catch(e){}setTimeout(()=>{alert('⏰ '+x.t);if(tab==3)draw()},2500)})},5000);
+function loc(){if(!navigator.geolocation)return alert('نام شهر را دستی وارد کنید');navigator.geolocation.getCurrentPosition(p=>$('#ci').value=p.coords.latitude.toFixed(3)+', '+p.coords.longitude.toFixed(3),()=>alert('دسترسی داده نشد؛ نام شهر را دستی وارد کنید'))}
+function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...S,key:''})]));a.download='smartcal-backup.json';a.click()}
+async function restore(f){try{const d=JSON.parse(await f.text());Object.assign(S,d,{key:S.key});save();draw()}catch(e){alert('فایل معتبر نیست')}}
+function drive(up){if(!S.cid)return alert('ابتدا Client ID را وارد کنید');if(!window.google)return alert('اتصال به گوگل برقرار نیست');
+google.accounts.oauth2.initTokenClient({client_id:S.cid,scope:'https://www.googleapis.com/auth/drive.appdata',callback:t=>sync(up,t.access_token).catch(e=>alert('ناموفق: '+e.message))}).requestAccessToken()}
+async function sync(up,tk){const G='https://www.googleapis.com/',call=async(u,o={})=>{const r=await fetch(G+u,{...o,headers:{Authorization:'Bearer '+tk,'Content-Type':'application/json'}});if(!r.ok)throw Error(r.status);return r.json()};
+let f=(await call("drive/v3/files?spaces=appDataFolder&orderBy=modifiedTime desc&q=name='smartcal.json'&fields=files(id,modifiedTime)")).files[0];
+if(up){if(f&&!confirm('نسخه ابری ('+new Date(f.modifiedTime).toLocaleString('fa-IR')+') جایگزین شود؟'))return;f=f||await call('drive/v3/files',{method:'POST',body:JSON.stringify({name:'smartcal.json',parents:['appDataFolder']})});await call(`upload/drive/v3/files/${f.id}?uploadType=media`,{method:'PATCH',body:JSON.stringify({...S,key:''})});alert('ذخیره شد')}
+else{if(!f)return alert('نسخه‌ای در حساب شما نیست');if(!confirm('اطلاعات این دستگاه با نسخه ابری جایگزین شود؟'))return;const d=await call(`drive/v3/files/${f.id}?alt=media`);Object.assign(S,d,{key:S.key});save();draw();alert('بازیابی شد')}}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});draw();
+</script></body></html>
